@@ -1,0 +1,414 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidScore(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    function isBoundedList(val, maxLen) {
+      return val is list && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function interviewExists(userId, interviewId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/interviews/$(interviewId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'targetRole', 'experienceLevel',
+          'consentAudioVideo', 'preferredMode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'targetRole', 'experienceLevel',
+          'organization', 'bio', 'consentAudioVideo', 'preferredMode',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && isValidId(data.uid) && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.targetRole is string && data.targetRole.size() <= 80
+        && data.experienceLevel in ['Student / B.Tech', 'Fresh Graduate', '0-2 Years', '2-5 Years', '5+ Years']
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 120))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 600))
+        && data.consentAudioVideo is bool
+        && data.preferredMode in ['Text', 'Voice', 'Video']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResumeRecord(data, userId, resumeId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'fileName', 'fileType', 'candidateName',
+          'summary', 'skills', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'fileName', 'fileType', 'candidateName', 'summary',
+          'education', 'skills', 'programmingLanguages', 'frameworks',
+          'projects', 'internships', 'certifications', 'achievements',
+          'technicalQuestions', 'projectQuestions', 'skillQuestions',
+          'recommendations', 'atsReadinessScore', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == resumeId
+        && data.userId is string && isValidId(data.userId) && data.userId == userId && data.userId == request.auth.uid
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.fileType in ['pdf', 'docx', 'txt']
+        && data.candidateName is string && data.candidateName.size() <= 120
+        && data.summary is string && data.summary.size() <= 2000
+        && (!('education' in data) || isBoundedList(data.education, 15))
+        && isBoundedStringList(data.skills, 60)
+        && (!('programmingLanguages' in data) || isBoundedStringList(data.programmingLanguages, 30))
+        && (!('frameworks' in data) || isBoundedStringList(data.frameworks, 30))
+        && (!('projects' in data) || isBoundedList(data.projects, 15))
+        && (!('internships' in data) || isBoundedList(data.internships, 15))
+        && (!('certifications' in data) || isBoundedStringList(data.certifications, 25))
+        && (!('achievements' in data) || isBoundedStringList(data.achievements, 25))
+        && (!('technicalQuestions' in data) || isBoundedStringList(data.technicalQuestions, 15))
+        && (!('projectQuestions' in data) || isBoundedStringList(data.projectQuestions, 15))
+        && (!('skillQuestions' in data) || isBoundedStringList(data.skillQuestions, 15))
+        && (!('recommendations' in data) || isBoundedStringList(data.recommendations, 15))
+        && (!('atsReadinessScore' in data) || isValidScore(data.atsReadinessScore))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInterviewSession(data, userId, interviewId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'jobRole', 'interviewType', 'difficulty',
+          'durationMinutes', 'mode', 'topics', 'status',
+          'consentToSaveTranscript', 'totalQuestions', 'answeredCount',
+          'overallScore', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'jobRole', 'interviewType', 'difficulty',
+          'durationMinutes', 'mode', 'topics', 'resumeId', 'resumeSummary',
+          'status', 'consentToSaveTranscript', 'totalQuestions', 'answeredCount',
+          'correctCount', 'partialCount', 'overallScore', 'technicalScore',
+          'problemSolvingScore', 'communicationScore', 'structureScore',
+          'relevanceScore', 'strongestAreas', 'weakestAreas', 'recommendations',
+          'executiveSummary', 'elapsedSeconds', 'speechSummary',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == interviewId
+        && data.userId is string && isValidId(data.userId) && data.userId == userId && data.userId == request.auth.uid
+        && data.jobRole is string && data.jobRole.size() >= 2 && data.jobRole.size() <= 80
+        && data.interviewType in ['Technical', 'HR', 'Mixed']
+        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced']
+        && data.durationMinutes in [15, 30, 45, 60]
+        && data.mode in ['Text', 'Voice', 'Video']
+        && isBoundedStringList(data.topics, 20)
+        && (!('resumeId' in data) || (data.resumeId is string && data.resumeId.size() <= 128))
+        && (!('resumeSummary' in data) || (data.resumeSummary is string && data.resumeSummary.size() <= 2000))
+        && data.status in ['in_progress', 'completed']
+        && data.consentToSaveTranscript is bool
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 25
+        && data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= 25
+        && (!('correctCount' in data) || (data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 25))
+        && (!('partialCount' in data) || (data.partialCount is int && data.partialCount >= 0 && data.partialCount <= 25))
+        && isValidScore(data.overallScore)
+        && (!('technicalScore' in data) || isValidScore(data.technicalScore))
+        && (!('problemSolvingScore' in data) || isValidScore(data.problemSolvingScore))
+        && (!('communicationScore' in data) || isValidScore(data.communicationScore))
+        && (!('structureScore' in data) || isValidScore(data.structureScore))
+        && (!('relevanceScore' in data) || isValidScore(data.relevanceScore))
+        && (!('strongestAreas' in data) || isBoundedStringList(data.strongestAreas, 10))
+        && (!('weakestAreas' in data) || isBoundedStringList(data.weakestAreas, 10))
+        && (!('recommendations' in data) || isBoundedStringList(data.recommendations, 12))
+        && (!('executiveSummary' in data) || (data.executiveSummary is string && data.executiveSummary.size() <= 2000))
+        && (!('elapsedSeconds' in data) || (data.elapsedSeconds is int && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 14400))
+        && (!('speechSummary' in data) || data.speechSummary is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInterviewTurn(data, userId, interviewId, turnId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'interviewId', 'turnIndex', 'question',
+          'questionCategory', 'questionType', 'difficultyAtTurn',
+          'candidateAnswer', 'overallScore', 'technicalKnowledge',
+          'problemSolving', 'communication', 'answerStructure',
+          'questionRelevance', 'verdict', 'explanation', 'suggestedAnswer',
+          'recommendedTopic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'interviewId', 'turnIndex', 'question',
+          'questionCategory', 'questionType', 'difficultyAtTurn',
+          'candidateAnswer', 'codeSubmission', 'codeLanguage',
+          'codeReviewFeedback', 'timeComplexity', 'spaceComplexity',
+          'audioTranscript', 'transcriptDeleted', 'speechMetrics',
+          'overallScore', 'technicalKnowledge', 'problemSolving',
+          'communication', 'answerStructure', 'questionRelevance',
+          'verdict', 'explanation', 'strengths', 'weaknesses',
+          'missingConcepts', 'suggestedAnswer', 'recommendedTopic',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == turnId
+        && data.userId is string && isValidId(data.userId) && data.userId == userId && data.userId == request.auth.uid
+        && data.interviewId is string && isValidId(data.interviewId) && data.interviewId == interviewId
+        && data.turnIndex is int && data.turnIndex >= 1 && data.turnIndex <= 30
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 2000
+        && data.questionCategory is string && data.questionCategory.size() >= 1 && data.questionCategory.size() <= 80
+        && data.questionType in ['Technical', 'Coding', 'HR', 'Follow-up']
+        && data.difficultyAtTurn in ['Beginner', 'Intermediate', 'Advanced']
+        && data.candidateAnswer is string && data.candidateAnswer.size() <= 8000
+        && (!('codeSubmission' in data) || (data.codeSubmission is string && data.codeSubmission.size() <= 12000))
+        && (!('codeLanguage' in data) || (data.codeLanguage is string && data.codeLanguage.size() <= 40))
+        && (!('codeReviewFeedback' in data) || (data.codeReviewFeedback is string && data.codeReviewFeedback.size() <= 3000))
+        && (!('timeComplexity' in data) || (data.timeComplexity is string && data.timeComplexity.size() <= 120))
+        && (!('spaceComplexity' in data) || (data.spaceComplexity is string && data.spaceComplexity.size() <= 120))
+        && (!('audioTranscript' in data) || (data.audioTranscript is string && data.audioTranscript.size() <= 8000))
+        && (!('transcriptDeleted' in data) || data.transcriptDeleted is bool)
+        && (!('speechMetrics' in data) || data.speechMetrics is map)
+        && isValidScore(data.overallScore)
+        && isValidScore(data.technicalKnowledge)
+        && isValidScore(data.problemSolving)
+        && isValidScore(data.communication)
+        && isValidScore(data.answerStructure)
+        && isValidScore(data.questionRelevance)
+        && data.verdict in ['Correct', 'Partially Correct', 'Needs Improvement']
+        && data.explanation is string && data.explanation.size() <= 2000
+        && (!('strengths' in data) || isBoundedStringList(data.strengths, 10))
+        && (!('weaknesses' in data) || isBoundedStringList(data.weaknesses, 10))
+        && (!('missingConcepts' in data) || isBoundedStringList(data.missingConcepts, 10))
+        && data.suggestedAnswer is string && data.suggestedAnswer.size() <= 3500
+        && data.recommendedTopic is string && data.recommendedTopic.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLearningRoadmap(data, userId, roadmapId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'targetRole', 'weakSubjects', 'dailyGoals',
+          'recommendedConcepts', 'practiceQuestions', 'codingChallenges',
+          'revisionSchedule', 'completedGoalIds', 'basedOnInterviewCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'targetRole', 'weakSubjects', 'dailyGoals',
+          'recommendedConcepts', 'practiceQuestions', 'codingChallenges',
+          'revisionSchedule', 'completedGoalIds', 'basedOnInterviewCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == roadmapId
+        && data.userId is string && isValidId(data.userId) && data.userId == userId && data.userId == request.auth.uid
+        && data.targetRole is string && data.targetRole.size() <= 80
+        && isBoundedList(data.weakSubjects, 15)
+        && isBoundedList(data.dailyGoals, 30)
+        && isBoundedList(data.recommendedConcepts, 25)
+        && isBoundedList(data.practiceQuestions, 25)
+        && isBoundedList(data.codingChallenges, 20)
+        && isBoundedList(data.revisionSchedule, 21)
+        && isBoundedStringList(data.completedGoalIds, 60)
+        && data.basedOnInterviewCount is int && data.basedOnInterviewCount >= 0 && data.basedOnInterviewCount <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profile (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile & Preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'targetRole', 'experienceLevel', 'organization',
+            'bio', 'consentAudioVideo', 'preferredMode', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // 2. Resumes Subcollection
+      match /resumes/{resumeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(resumeId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isValidResumeRecord(incoming(), userId, resumeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isValidResumeRecord(incoming(), userId, resumeId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            // Action: Refresh AI recommendations & questions
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'technicalQuestions', 'projectQuestions', 'skillQuestions',
+              'recommendations', 'atsReadinessScore', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(resumeId) && userExists(userId);
+      }
+
+      // 3. Interviews Subcollection
+      match /interviews/{interviewId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(interviewId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(interviewId)
+          && isValidInterviewSession(incoming(), userId, interviewId)
+          && incoming().status == 'in_progress'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(interviewId)
+          && isValidInterviewSession(incoming(), userId, interviewId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status == 'in_progress'
+          && userExists(userId)
+          && (
+            // Action: Progress interview turn counters
+            (
+              incoming().status == 'in_progress'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'answeredCount', 'correctCount', 'partialCount', 'difficulty',
+                'overallScore', 'technicalScore', 'problemSolvingScore',
+                'communicationScore', 'structureScore', 'relevanceScore',
+                'elapsedSeconds', 'updatedAt'
+              ])
+            ) ||
+            // Action: Finalize interview report (terminal transition)
+            (
+              incoming().status == 'completed'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'answeredCount', 'correctCount', 'partialCount',
+                'overallScore', 'technicalScore', 'problemSolvingScore',
+                'communicationScore', 'structureScore', 'relevanceScore',
+                'strongestAreas', 'weakestAreas', 'recommendations',
+                'executiveSummary', 'elapsedSeconds', 'speechSummary', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(interviewId) && userExists(userId);
+
+        // 4. Interview Turns Subcollection
+        match /turns/{turnId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(interviewId) && isValidId(turnId);
+          allow list: if isOwner(userId) && isValidId(userId) && isValidId(interviewId) && resource.data.userId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(interviewId)
+            && isValidId(turnId)
+            && isValidInterviewTurn(incoming(), userId, interviewId, turnId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && interviewExists(userId, interviewId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(interviewId)
+            && isValidId(turnId)
+            && isValidInterviewTurn(incoming(), userId, interviewId, turnId)
+            && incoming().id == existing().id
+            && incoming().userId == existing().userId
+            && incoming().interviewId == existing().interviewId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && interviewExists(userId, interviewId)
+            && (
+              // Action: Privacy scrub (delete stored audio transcript)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'audioTranscript', 'transcriptDeleted', 'updatedAt'
+              ])
+            );
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(interviewId) && isValidId(turnId) && interviewExists(userId, interviewId);
+        }
+      }
+
+      // 5. Learning Roadmaps Subcollection
+      match /roadmaps/{roadmapId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(roadmapId)
+          && isValidLearningRoadmap(incoming(), userId, roadmapId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(roadmapId)
+          && isValidLearningRoadmap(incoming(), userId, roadmapId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            // Action: Toggle completed roadmap goal progress
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedGoalIds', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(roadmapId) && userExists(userId);
+      }
+    }
+  }
+}

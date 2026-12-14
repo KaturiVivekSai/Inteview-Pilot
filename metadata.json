@@ -1,0 +1,6 @@
+{
+  "name": "InterviewPilot AI",
+  "description": "Practice Smarter. Interview Better. Get Hired. AI-powered mock interviews, resume intelligence, structured answer evaluation, and personalized improvement roadmaps.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

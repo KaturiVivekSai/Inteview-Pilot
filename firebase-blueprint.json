@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Candidate profile, career targets, and privacy preferences isolated per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "targetRole": { "type": "string", "maxLength": 80 },
+        "experienceLevel": { "type": "string", "enum": ["Student / B.Tech", "Fresh Graduate", "0-2 Years", "2-5 Years", "5+ Years"] },
+        "organization": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "consentAudioVideo": { "type": "boolean" },
+        "preferredMode": { "type": "string", "enum": ["Text", "Voice", "Video"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "targetRole", "experienceLevel", "consentAudioVideo", "preferredMode", "createdAt", "updatedAt"]
+    },
+    "ResumeRecord": {
+      "title": "ResumeRecord",
+      "description": "Parsed resume data, extracted skills, projects, and AI-generated interview preparation recommendations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "fileType": { "type": "string", "enum": ["pdf", "docx", "txt"] },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "education": { "type": "array" },
+        "skills": { "type": "array" },
+        "programmingLanguages": { "type": "array" },
+        "frameworks": { "type": "array" },
+        "projects": { "type": "array" },
+        "internships": { "type": "array" },
+        "certifications": { "type": "array" },
+        "achievements": { "type": "array" },
+        "technicalQuestions": { "type": "array" },
+        "projectQuestions": { "type": "array" },
+        "skillQuestions": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "atsReadinessScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "fileName", "fileType", "candidateName", "summary", "skills", "createdAt", "updatedAt"]
+    },
+    "InterviewSession": {
+      "title": "InterviewSession",
+      "description": "Configured mock interview session, progress state, and computed post-interview performance report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobRole": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "interviewType": { "type": "string", "enum": ["Technical", "HR", "Mixed"] },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "durationMinutes": { "type": "number" },
+        "mode": { "type": "string", "enum": ["Text", "Voice", "Video"] },
+        "topics": { "type": "array" },
+        "resumeId": { "type": "string", "maxLength": 128 },
+        "resumeSummary": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["in_progress", "completed"] },
+        "consentToSaveTranscript": { "type": "boolean" },
+        "totalQuestions": { "type": "number" },
+        "answeredCount": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "partialCount": { "type": "number" },
+        "overallScore": { "type": "number" },
+        "technicalScore": { "type": "number" },
+        "problemSolvingScore": { "type": "number" },
+        "communicationScore": { "type": "number" },
+        "structureScore": { "type": "number" },
+        "relevanceScore": { "type": "number" },
+        "strongestAreas": { "type": "array" },
+        "weakestAreas": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "executiveSummary": { "type": "string", "maxLength": 2000 },
+        "elapsedSeconds": { "type": "number" },
+        "speechSummary": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "jobRole", "interviewType", "difficulty", "durationMinutes", "mode", "topics", "status", "consentToSaveTranscript", "totalQuestions", "answeredCount", "overallScore", "createdAt", "updatedAt"]
+    },
+    "InterviewTurn": {
+      "title": "InterviewTurn",
+      "description": "Individual question, candidate response, optional code review, speech metrics, and structured rubric evaluation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "interviewId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "turnIndex": { "type": "number" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "questionCategory": { "type": "string", "maxLength": 80 },
+        "questionType": { "type": "string", "enum": ["Technical", "Coding", "HR", "Follow-up"] },
+        "difficultyAtTurn": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "candidateAnswer": { "type": "string", "maxLength": 8000 },
+        "codeSubmission": { "type": "string", "maxLength": 12000 },
+        "codeLanguage": { "type": "string", "maxLength": 40 },
+        "codeReviewFeedback": { "type": "string", "maxLength": 3000 },
+        "timeComplexity": { "type": "string", "maxLength": 120 },
+        "spaceComplexity": { "type": "string", "maxLength": 120 },
+        "audioTranscript": { "type": "string", "maxLength": 8000 },
+        "transcriptDeleted": { "type": "boolean" },
+        "speechMetrics": { "type": "object" },
+        "overallScore": { "type": "number" },
+        "technicalKnowledge": { "type": "number" },
+        "problemSolving": { "type": "number" },
+        "communication": { "type": "number" },
+        "answerStructure": { "type": "number" },
+        "questionRelevance": { "type": "number" },
+        "verdict": { "type": "string", "enum": ["Correct", "Partially Correct", "Needs Improvement"] },
+        "explanation": { "type": "string", "maxLength": 2000 },
+        "strengths": { "type": "array" },
+        "weaknesses": { "type": "array" },
+        "missingConcepts": { "type": "array" },
+        "suggestedAnswer": { "type": "string", "maxLength": 3500 },
+        "recommendedTopic": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "interviewId", "turnIndex", "question", "questionCategory", "questionType", "difficultyAtTurn", "candidateAnswer", "overallScore", "technicalKnowledge", "problemSolving", "communication", "answerStructure", "questionRelevance", "verdict", "explanation", "suggestedAnswer", "recommendedTopic", "createdAt", "updatedAt"]
+    },
+    "LearningRoadmap": {
+      "title": "LearningRoadmap",
+      "description": "Personalized study plan and progress tracker synthesized from historical interview weaknesses.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetRole": { "type": "string", "maxLength": 80 },
+        "weakSubjects": { "type": "array" },
+        "dailyGoals": { "type": "array" },
+        "recommendedConcepts": { "type": "array" },
+        "practiceQuestions": { "type": "array" },
+        "codingChallenges": { "type": "array" },
+        "revisionSchedule": { "type": "array" },
+        "completedGoalIds": { "type": "array" },
+        "basedOnInterviewCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "targetRole", "weakSubjects", "dailyGoals", "recommendedConcepts", "practiceQuestions", "codingChallenges", "revisionSchedule", "completedGoalIds", "basedOnInterviewCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences document strictly isolated to the owning user."
+    },
+    "/users/{userId}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/ResumeRecord" },
+      "description": "Parsed resume records and AI-generated preparation insights belonging to a user."
+    },
+    "/users/{userId}/interviews/{interviewId}": {
+      "schema": { "$ref": "#/entities/InterviewSession" },
+      "description": "Interview sessions, configurations, and post-interview performance reports belonging to a user."
+    },
+    "/users/{userId}/interviews/{interviewId}/turns/{turnId}": {
+      "schema": { "$ref": "#/entities/InterviewTurn" },
+      "description": "Question-by-question turns, candidate answers, transcripts, code reviews, and rubric evaluations."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/LearningRoadmap" },
+      "description": "Personalized improvement roadmaps and checklist progress belonging to a user."
+    }
+  }
+}
